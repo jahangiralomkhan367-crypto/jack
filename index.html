@@ -1,0 +1,1319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JACK DIGITAL ENTERPRISE - Auto-Print Suite</title>
+  <!-- PDF-lib for client-side PDF page counting & PDF editing -->
+  <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <!-- QRCodeJS for reliable offline/local QR code rendering -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    :root {
+      --primary: #4f46e5;
+      --primary-hover: #4338ca;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --success: #16a34a;
+      --warning: #d97706;
+      --danger: #dc2626;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      margin: 0;
+      padding: 16px;
+    }
+    body.customer-portal { padding: 0; }
+    body.customer-portal .top-bar { display: none; }
+    body.customer-portal #customerView { padding: 16px !important; }
+    .app-shell {
+      max-width: 1120px;
+      margin: auto;
+      background: var(--card);
+      border-radius: 14px;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.06);
+      overflow: hidden;
+    }
+    /* Top Switcher Bar */
+    .top-bar {
+      background: #0f172a;
+      color: #fff;
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand { font-size: 18px; font-weight: 800; letter-spacing: 0.3px; display: flex; align-items: center; gap: 8px; }
+    .mode-switch { display: flex; background: #1e293b; padding: 4px; border-radius: 8px; }
+    .mode-btn {
+      padding: 8px 14px;
+      border: none;
+      background: transparent;
+      color: #94a3b8;
+      font-weight: 600;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .mode-btn.active { background: var(--primary); color: #fff; }
+
+    /* Shop Workflow Navigation */
+    .workflow-nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 16px 24px;
+      background: #f8fafc;
+      border-bottom: 1px solid var(--border);
+    }
+    .step-btn {
+      padding: 10px 16px;
+      border: 1px solid var(--border);
+      background: #fff;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 14px;
+      cursor: pointer;
+      color: var(--muted);
+    }
+    .step-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    .content { padding: 24px; }
+    .section { display: none; }
+    .section.active { display: block; }
+
+    /* Cards & Forms */
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 20px; }
+    .card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px;
+      background: #fff;
+    }
+    .form-group { margin-bottom: 14px; }
+    label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; color: #334155; }
+    input[type="text"], input[type="number"], select {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 14px;
+    }
+    .btn {
+      padding: 10px 16px;
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 14px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn:hover { background: var(--primary-hover); }
+    .btn-success { background: var(--success); }
+    .btn-danger { background: var(--danger); }
+    .btn-warning { background: var(--warning); color: #fff; }
+    .btn-outline { background: #fff; color: var(--text); border: 1px solid #cbd5e1; }
+    .btn-sm { padding: 6px 10px; font-size: 12px; }
+
+    /* Badges */
+    .badge {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      display: inline-block;
+    }
+    .badge-paid, .badge-printed, .badge-online { background: #dcfce7; color: #166534; }
+    .badge-pending, .badge-offline { background: #fef3c7; color: #92400e; }
+    .badge-approved, .badge-printing { background: #dbeafe; color: #1e40af; }
+    .badge-failed { background: #fee2e2; color: #991b1b; }
+
+    /* Table */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+    th, td { padding: 12px; text-align: left; border-bottom: 1px solid var(--border); font-size: 14px; }
+    th { background: #f8fafc; color: var(--muted); font-size: 12px; text-transform: uppercase; }
+
+    /* QR Box */
+    .qr-box {
+      text-align: center;
+      padding: 20px;
+      border: 2px dashed #cbd5e1;
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    #qrcodeCanvas {
+      padding: 12px;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      margin: 10px 0;
+    }
+
+    /* Customer Mobile View */
+    .mobile-frame {
+      max-width: 420px;
+      margin: auto;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      background: #fff;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.04);
+    }
+    .price-banner {
+      background: #eef2ff;
+      border: 1px solid #c7d2fe;
+      padding: 12px;
+      border-radius: 8px;
+      margin: 14px 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .preview-wrap { margin: 16px 0; padding: 12px; background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; text-align: center; }
+    #pdfPreviewCanvas { display: block; max-width: 100%; max-height: 420px; margin: 12px auto; border: 1px solid var(--border); background: #fff; }
+    .preview-controls { display: flex; justify-content: center; align-items: center; gap: 10px; flex-wrap: wrap; }
+    input[type="range"] { width: 100%; }
+
+    /* Modal for PDF Editor */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.6);
+      z-index: 1000;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      background: #fff;
+      width: 100%;
+      max-width: 520px;
+      max-height: calc(100vh - 32px);
+      overflow-y: auto;
+      border-radius: 12px;
+      padding: 22px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.2);
+    }
+    .modal-card input[type="range"] {
+      display: block;
+      height: 24px;
+      margin: 8px 0;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+    @media (max-width: 600px) {
+      .modal-card { padding: 16px; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="app-shell">
+  <!-- TOP HEADER & VIEW SWITCHER -->
+  <div class="top-bar">
+    <div class="brand">
+      <span>🖨️</span>
+      <span id="headerShopName">JACK DIGITAL ENTERPRISE</span>
+    </div>
+    <div class="mode-switch">
+      <button class="mode-btn active" id="btnShopView" onclick="switchView('shop')">Shop Dashboard</button>
+      <button class="mode-btn" id="btnCustView" onclick="switchView('customer')">Customer QR View</button>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       VIEW 1: SHOPKEEPER CONTROL PANEL (4 WORKFLOW STEPS)
+  ========================================================= -->
+  <div id="shopView">
+    <div class="workflow-nav">
+      <button class="step-btn active" onclick="openStep('step1', this)">1. Shop Setup</button>
+      <button class="step-btn" onclick="openStep('step2', this)">2. Customer QR</button>
+      <button class="step-btn" onclick="openStep('step3', this)">3. Payment & Rates</button>
+      <button class="step-btn" onclick="openStep('step4', this)">4. Print List (<span id="jobCountBadge">0</span>)</button>
+    </div>
+
+    <div class="content">
+      <!-- STEP 1: SHOP SETUP -->
+      <div id="step1" class="section active">
+        <div class="grid-2">
+          <div class="card">
+            <h3 style="margin-top:0;">Windows Print Agent Status</h3>
+            <p style="font-size:14px; color:var(--muted);">
+              Checks local Windows background service on <code>127.0.0.1:9191</code> for silent printing without popups.
+            </p>
+            <div style="margin: 14px 0;">
+              Status: <span id="agentStatusBadge" class="badge badge-offline">Checking Agent...</span>
+            </div>
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+              <button class="btn" onclick="checkLocalAgent()">Verify & Refresh Printers</button>
+              <button class="btn btn-outline" onclick="simulateAgentConnected()">Simulate Agent Online</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3 style="margin-top:0;">Printer & Shop Identity</h3>
+            <div class="form-group">
+              <label>Shop / Website Name</label>
+              <input type="text" id="cfgShopName" value="JACK DIGITAL ENTERPRISE" />
+            </div>
+            <div class="form-group">
+              <label>Select Target Printer</label>
+              <select id="cfgPrinter">
+                <option value="Canon G2010 (Default)">Canon G2010 (Default)</option>
+                <option value="Canon LBP2900">Canon LBP2900</option>
+                <option value="HP LaserJet Pro M126nw">HP LaserJet Pro M126nw</option>
+                <option value="Epson EcoTank L3250">Epson EcoTank L3250</option>
+              </select>
+            </div>
+            <button class="btn btn-success" onclick="saveConfig()">Save Setup</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- STEP 2: CUSTOMER QR -->
+      <div id="step2" class="section">
+        <div class="grid-2">
+          <div class="qr-box">
+            <h3 style="margin:0;">JACK DIGITAL ENTERPRISE</h3>
+            <small style="color:var(--muted);">Scan to Upload & Print</small>
+            <div id="qrcodeCanvas"></div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center; margin-top:8px;">
+              <button class="btn btn-sm" onclick="switchView('customer')">Open Customer Upload →</button>
+              <button class="btn btn-sm btn-outline" onclick="printQrPoster()">Print QR Poster</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3 style="margin-top:0;">QR Link Configuration</h3>
+            <p style="font-size:13px; color:var(--muted);">
+              If you host this page on your local Wi-Fi (e.g. <code>http://192.168.1.5:3000</code>) or domain, enter the link below and click <strong>Regenerate QR</strong> so phones open it directly.
+            </p>
+            <div class="form-group">
+              <label>Customer Portal URL encoded in QR</label>
+              <input type="text" id="qrTargetUrl" />
+            </div>
+            <button class="btn btn-success" onclick="generateShopQR()">Regenerate QR</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- STEP 3: PAYMENT & RATES -->
+      <div id="step3" class="section">
+        <div class="card" style="max-width: 560px;">
+          <h3 style="margin-top:0;">Pricing, Payment Mode & Approval Rules</h3>
+          <div class="grid-2">
+            <div class="form-group">
+              <label>Grayscale / B&W Rate (Rs / page)</label>
+              <input type="number" id="cfgGrayRate" step="0.5" min="0" />
+            </div>
+            <div class="form-group">
+              <label>Color Rate (Rs / page)</label>
+              <input type="number" id="cfgColorRate" step="0.5" min="0" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Payment Mode</label>
+            <select id="cfgPayMode">
+              <option value="PREPAID_UPI">Prepaid UPI (Customer pays before print)</option>
+              <option value="PAY_AT_COUNTER">Pay at Counter (Manual Shopkeeper Approval)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Shop UPI ID (for QR payments)</label>
+            <input type="text" id="cfgUpiId" placeholder="jackdigital@upi" />
+          </div>
+          <div class="form-group">
+            <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+              <input type="checkbox" id="cfgAutoApprove" style="width:auto;" />
+              Auto-approve & send to Canon G2010 immediately when payment is PAID
+            </label>
+          </div>
+          <button class="btn btn-success" onclick="saveConfig()">Save Payment & Rate Rules</button>
+        </div>
+      </div>
+
+      <!-- STEP 4: PRINT LIST -->
+      <div id="step4" class="section">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+          <h3 style="margin:0;">Print Queue & Job History</h3>
+          <div style="display:flex; gap:8px;">
+            <select id="statusFilter" onchange="renderJobs()" style="width:auto;">
+              <option value="ALL">All Jobs</option>
+              <option value="PENDING">Pending</option>
+              <option value="APPROVED">Approved</option>
+              <option value="PRINTED">Printed</option>
+              <option value="FAILED">Failed</option>
+            </select>
+            <button class="btn btn-outline btn-sm" onclick="clearPrinted()">Clear Printed</button>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Job ID</th>
+                <th>Customer & File</th>
+                <th>Specs</th>
+                <th>Total</th>
+                <th>Payment</th>
+                <th>Print Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="printListBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       VIEW 2: CUSTOMER MOBILE QR UPLOAD PORTAL
+  ========================================================= -->
+  <div id="customerView" style="display:none; padding: 24px;">
+    <div class="mobile-frame">
+      <div style="text-align:center; border-bottom:1px solid var(--border); padding-bottom:12px; margin-bottom:16px;">
+        <h2 style="margin:0; font-size:20px;" id="custShopTitle">JACK DIGITAL ENTERPRISE</h2>
+        <small style="color:var(--muted);" id="custRateLabel">B&W: Rs 2/pg • Color: Rs 10/pg</small>
+      </div>
+
+      <form id="customerUploadForm">
+        <div class="form-group">
+          <label>Your Name</label>
+          <input type="text" id="custName" placeholder="Enter your name" required />
+        </div>
+
+        <div class="form-group">
+          <label>Upload Document (PDF, JPG, PNG)</label>
+          <input type="file" id="custFile" accept=".pdf,.jpg,.jpeg,.png" required onchange="handleFileSelect()" />
+          <small id="detectedPagesText" style="color:var(--primary); font-weight:600; display:block; margin-top:4px;"></small>
+        </div>
+
+        <div class="grid-2" style="gap:10px;">
+          <div class="form-group">
+            <label>Color Mode</label>
+            <select id="custColor" onchange="recalculateTotal()">
+              <option value="bw">Black & White</option>
+              <option value="color">Color</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Copies</label>
+            <input type="number" id="custCopies" value="1" min="1" max="50" onchange="recalculateTotal()" oninput="recalculateTotal()" />
+          </div>
+        </div>
+
+        <div class="price-banner">
+          <div>
+            <div style="font-size:12px; color:var(--muted);">Estimated Total</div>
+            <div style="font-size:22px; font-weight:800; color:var(--primary);">Rs <span id="custTotalDisplay">0</span></div>
+          </div>
+          <div style="text-align:right; font-size:12px; color:#334155;">
+            <span id="custSummaryMeta">1 page × 1 copy</span>
+          </div>
+        </div>
+
+        <button type="submit" class="btn" style="width:100%; justify-content:center; padding:12px;">
+          Send to Print Queue
+        </button>
+      </form>
+
+      <!-- Post-submission payment & status panel -->
+      <div id="custOrderStatus" style="display:none; margin-top:18px; padding:14px; background:#f8fafc; border-radius:10px; border:1px solid var(--border);">
+        <div style="font-weight:700; margin-bottom:6px;">Order Submitted! ID: #<span id="submittedJobId"></span></div>
+        <div id="upiPayBox" style="display:none;">
+          <p style="font-size:13px; color:#334155; margin:6px 0;">Scan this QR code or use the button to pay via UPI:</p>
+          <div id="paymentQrCode" role="img" aria-label="UPI payment QR code" style="display:flex; justify-content:center; margin:12px auto; padding:12px; width:max-content; background:#fff; border:1px solid var(--border); border-radius:8px;"></div>
+          <a id="upiPayLink" class="btn btn-success" style="width:100%; justify-content:center; text-decoration:none; margin-bottom:8px;">
+            Open UPI App to Pay
+          </a>
+          <small style="display:block; color:var(--muted); margin-top:8px; text-align:center;">
+            Payment is not confirmed by opening the UPI app. The shop must verify the payment before marking this order paid.
+          </small>
+        </div>
+        <div id="counterPayBox" style="display:none; font-size:13px; color:#92400e; font-weight:600;">
+          Please pay at the shop counter to approve and start printing.
+        </div>
+        <div id="customerReceipt" style="display:none; margin-top:14px; padding:14px; background:#fff; border:1px solid var(--border); border-radius:8px;">
+          <h3 style="margin:0 0 10px;">Payment Receipt</h3>
+          <div style="font-size:13px; line-height:1.7;">
+            <div>Receipt / Order ID: <strong id="receiptJobId"></strong></div>
+            <div>Customer: <strong id="receiptCustomer"></strong></div>
+            <div>File: <strong id="receiptFile"></strong></div>
+            <div>Print specs: <strong id="receiptSpecs"></strong></div>
+            <div>Payment: <strong style="color:var(--success);">PAID — verified by shop</strong></div>
+            <div>Amount received: <strong id="receiptAmount"></strong></div>
+            <div>Confirmed: <strong id="receiptPaidAt"></strong></div>
+          </div>
+          <small style="display:block; color:var(--muted); margin-top:8px;">Keep this receipt with your order ID for reference.</small>
+        </div>
+        <div id="customerPrintStatus" style="display:none; margin-top:12px; padding:12px; background:#eef2ff; border-radius:8px;" aria-live="polite">
+          <strong>Your print status</strong>
+          <div style="margin-top:6px; font-size:14px;">Order <span id="customerStatusJobId"></span>: <span id="customerStatusValue" class="badge"></span></div>
+          <small id="customerStatusNote" style="display:block; color:var(--muted); margin-top:6px;"></small>
+        </div>
+        <button type="button" class="btn btn-sm btn-outline" style="margin-top:12px; width:100%; justify-content:center;" onclick="switchView('shop'); openStep('step4', document.querySelectorAll('.step-btn')[3]);">
+          View in Shop Print List →
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- =========================================================
+     SHOP OWNER PDF EDITOR MODAL
+========================================================= -->
+<div id="pdfEditorModal" class="modal-backdrop">
+  <div class="modal-card">
+    <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border); padding-bottom:10px; margin-bottom:14px;">
+      <h3 style="margin:0;">Edit Job & PDF Before Printing</h3>
+      <button class="btn btn-sm btn-outline" onclick="closePdfEditor()">✕</button>
+    </div>
+
+    <p style="font-size:13px; color:var(--muted); margin-top:0;">
+      Editing Job <strong id="editJobIdLabel"></strong> (<span id="editFileNameLabel"></span>)
+    </p>
+
+    <div class="form-group">
+      <label>Pages to Keep</label>
+      <select id="editPageMode" onchange="updatePageMode()">
+        <option value="all">All pages</option>
+        <option value="odd">Odd pages</option>
+        <option value="even">Even pages</option>
+        <option value="custom">Custom page range</option>
+      </select>
+      <input type="text" id="editPageRange" value="all" placeholder="e.g. 1-3, 5" style="display:none; margin-top:8px;" />
+      <small id="editTotalPagesHint" style="color:var(--muted);"></small>
+    </div>
+
+    <div class="preview-wrap">
+      <strong>PDF Page Preview</strong>
+      <canvas id="pdfPreviewCanvas"></canvas>
+      <div class="preview-controls">
+        <button type="button" class="btn btn-sm btn-outline" onclick="movePreviewPage(-1)">← Previous</button>
+        <span>Page <input type="number" id="previewPageNumber" min="1" value="1" onchange="renderPdfPreview()" style="width:72px; padding:5px;" /> / <span id="previewPageCount">0</span></span>
+        <button type="button" class="btn btn-sm btn-outline" onclick="movePreviewPage(1)">Next →</button>
+      </div>
+      <small id="previewMessage" style="display:block; color:var(--muted); margin-top:8px;"></small>
+    </div>
+
+    <div class="grid-2" style="gap:10px;">
+      <div class="form-group">
+        <label>Rotate All Pages</label>
+        <select id="editRotation">
+          <option value="0">0° (Original)</option>
+          <option value="90">90° Clockwise</option>
+          <option value="180">180° Upside Down</option>
+          <option value="270">270° Counter-Clockwise</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Copies</label>
+        <input type="number" id="editCopies" min="1" max="100" value="1" />
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>Color Mode</label>
+      <select id="editColorMode">
+        <option value="bw">Black & White (Grayscale)</option>
+        <option value="color">Color</option>
+      </select>
+    </div>
+
+    <div class="grid-2" style="gap:10px;">
+      <div class="form-group">
+        <label for="editBrightness">Brightness: <span id="brightnessValue">100%</span></label>
+        <input type="range" id="editBrightness" min="50" max="150" value="100" oninput="updateAdjustmentLabels(); renderPdfPreview();" />
+      </div>
+      <div class="form-group">
+        <label for="editContrast">Contrast: <span id="contrastValue">100%</span></label>
+        <input type="range" id="editContrast" min="50" max="150" value="100" oninput="updateAdjustmentLabels(); renderPdfPreview();" />
+      </div>
+    </div>
+    <div class="grid-2" style="gap:10px;">
+      <div class="form-group">
+        <label for="editDeepInk">Deep ink strength: <span id="deepInkValue">0%</span></label>
+        <input type="range" id="editDeepInk" min="0" max="100" value="0" oninput="updateAdjustmentLabels(); renderPdfPreview();" />
+      </div>
+      <div class="form-group">
+        <label for="editSharpen">Text sharpening: <span id="sharpenValue">0%</span></label>
+        <input type="range" id="editSharpen" min="0" max="100" value="0" oninput="updateAdjustmentLabels(); renderPdfPreview();" />
+      </div>
+    </div>
+
+    <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end; margin-top:18px;">
+      <button type="button" class="btn btn-outline" id="btnSaveOriginalPdf" onclick="saveOriginalPdf(editingJobId)" style="display:inline-flex;">
+        Save Original File
+      </button>
+      <button type="button" class="btn btn-outline" id="btnDownloadEditedPdf" onclick="applyPdfEdits(true)" style="display:none;">
+        Download Edited PDF
+      </button>
+      <button type="button" class="btn btn-success" onclick="applyPdfEdits(false)">
+        Save Changes to Job
+      </button>
+      <button type="button" class="btn" id="btnPrintEditedPdf" onclick="printEditedPdf()">
+        Print PDF
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // =========================================================
+  // STATE & IN-MEMORY PDF FILE BUFFER STORAGE
+  // =========================================================
+  const uploadedPdfBuffers = {}; // Holds raw ArrayBuffer for uploaded PDFs during session
+
+  const defaultState = {
+    settings: {
+      shopName: "JACK DIGITAL ENTERPRISE",
+      printer: "Canon G2010 (Default)",
+      grayRate: 2,
+      colorRate: 10,
+      paymentMode: "PREPAID_UPI",
+      upiId: "jackdigital@upi",
+      autoApprove: true
+    },
+    jobs: [
+      {
+        id: "J101",
+        customer: "Amit Sharma",
+        fileName: "Aadhaar_Card_A4.pdf",
+        pages: 1,
+        isColor: true,
+        copies: 2,
+        total: 20,
+        payment: "PAID",
+        status: "PRINTED"
+      },
+      {
+        id: "J102",
+        customer: "Priya Das",
+        fileName: "College_Assignment.pdf",
+        pages: 6,
+        isColor: false,
+        copies: 1,
+        total: 12,
+        payment: "PENDING",
+        status: "PENDING"
+      }
+    ]
+  };
+
+  let state = JSON.parse(localStorage.getItem("jack_digital_autoprint_v1")) || defaultState;
+  let detectedPages = 1;
+  let currentFileBuffer = null;
+  let lastCreatedJobId = null;
+  let editingJobId = null;
+  let previewPdfDocument = null;
+  let previewRenderTask = null;
+  const customerStatusTimers = {};
+
+  if (window.pdfjsLib) {
+    pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  }
+
+  function persist() {
+    localStorage.setItem("jack_digital_autoprint_v1", JSON.stringify(state));
+  }
+
+  // =========================================================
+  // NAVIGATION & UI SYNC
+  // =========================================================
+  function switchView(view) {
+    document.getElementById("shopView").style.display = view === "shop" ? "block" : "none";
+    document.getElementById("customerView").style.display = view === "customer" ? "block" : "none";
+    document.getElementById("btnShopView").classList.toggle("active", view === "shop");
+    document.getElementById("btnCustView").classList.toggle("active", view === "customer");
+    if (view === "customer") syncCustomerPortal();
+  }
+
+  function openStep(stepId, btn) {
+    document.querySelectorAll(".section").forEach(s => s.classList.remove("active"));
+    document.querySelectorAll(".step-btn").forEach(b => b.classList.remove("active"));
+    document.getElementById(stepId).classList.add("active");
+    if (btn) btn.classList.add("active");
+    if (stepId === "step2") generateShopQR();
+  }
+
+  function loadSettingsUI() {
+    const s = state.settings;
+    document.title = `${s.shopName} - Auto-Print Suite`;
+    document.getElementById("headerShopName").textContent = s.shopName;
+    document.getElementById("cfgShopName").value = s.shopName;
+    document.getElementById("cfgPrinter").value = s.printer;
+    document.getElementById("cfgGrayRate").value = s.grayRate;
+    document.getElementById("cfgColorRate").value = s.colorRate;
+    document.getElementById("cfgPayMode").value = s.paymentMode;
+    document.getElementById("cfgUpiId").value = s.upiId;
+    document.getElementById("cfgAutoApprove").checked = s.autoApprove;
+
+    const urlInput = document.getElementById("qrTargetUrl");
+    if (!urlInput.value) {
+      const baseUrl = window.location.href.startsWith("file://")
+        ? "http://192.168.1.10:3000/upload"
+        : window.location.href;
+      urlInput.value = customerPortalUrl(baseUrl);
+    }
+    generateShopQR();
+  }
+
+  function customerPortalUrl(value) {
+    try {
+      const url = new URL(value, window.location.href);
+      url.searchParams.set("view", "customer");
+      return url.href;
+    } catch {
+      return value;
+    }
+  }
+
+  function generateShopQR() {
+    const container = document.getElementById("qrcodeCanvas");
+    const inputUrl = document.getElementById("qrTargetUrl").value.trim() || window.location.href;
+    const targetUrl = customerPortalUrl(inputUrl);
+    container.innerHTML = "";
+    new QRCode(container, {
+      text: targetUrl,
+      width: 200,
+      height: 200,
+      colorDark: "#0f172a",
+      colorLight: "#ffffff",
+      correctLevel: QRCode.CorrectLevel.H
+    });
+  }
+
+  function printQrPoster() {
+    const qrHtml = document.getElementById("qrcodeCanvas").innerHTML;
+    const shopName = state.settings.shopName;
+    const win = window.open("", "_blank", "width=450,height=550");
+    win.document.write(`
+      <html><body style="font-family:sans-serif; text-align:center; padding:40px;">
+        <h1>${shopName}</h1>
+        <p style="font-size:18px;">Scan QR Code to Upload & Print</p>
+        <div style="display:inline-block; padding:20px; border:2px solid #000;">${qrHtml}</div>
+        <p style="margin-top:20px; color:#555;">PDF • JPG • PNG Supported</p>
+        <script>window.print();<\/script>
+      </body></html>
+    `);
+    win.document.close();
+  }
+
+  function saveConfig() {
+    state.settings = {
+      shopName: document.getElementById("cfgShopName").value || "JACK DIGITAL ENTERPRISE",
+      printer: document.getElementById("cfgPrinter").value,
+      grayRate: parseFloat(document.getElementById("cfgGrayRate").value) || 2,
+      colorRate: parseFloat(document.getElementById("cfgColorRate").value) || 10,
+      paymentMode: document.getElementById("cfgPayMode").value,
+      upiId: document.getElementById("cfgUpiId").value || "jackdigital@upi",
+      autoApprove: document.getElementById("cfgAutoApprove").checked
+    };
+    persist();
+    loadSettingsUI();
+    alert("Settings saved for " + state.settings.shopName + "!");
+  }
+
+  // =========================================================
+  // STEP 1: LOCAL WINDOWS AGENT CHECK (127.0.0.1:9191)
+  // =========================================================
+  async function checkLocalAgent() {
+    const badge = document.getElementById("agentStatusBadge");
+    const select = document.getElementById("cfgPrinter");
+    try {
+      const res = await fetch("http://127.0.0.1:9191/printers");
+      const data = await res.json();
+      badge.textContent = "Windows Agent Connected";
+      badge.className = "badge badge-online";
+      if (data.printers && data.printers.length) {
+        const list = data.printers.includes("Canon G2010")
+          ? data.printers
+          : ["Canon G2010", ...data.printers];
+        select.innerHTML = list.map(p => `<option value="${p}">${p}</option>`).join("");
+      }
+    } catch {
+      badge.textContent = "Agent Not Detected (Localhost:9191)";
+      badge.className = "badge badge-offline";
+    }
+  }
+
+  function simulateAgentConnected() {
+    const badge = document.getElementById("agentStatusBadge");
+    badge.textContent = "Windows Agent Connected (Canon G2010 Ready)";
+    badge.className = "badge badge-online";
+  }
+
+  // =========================================================
+  // STEP 2 & 3: CUSTOMER FILE UPLOAD & PDF PAGE DETECTION
+  // =========================================================
+  function syncCustomerPortal() {
+    const s = state.settings;
+    document.getElementById("custShopTitle").textContent = s.shopName;
+    document.getElementById("custRateLabel").textContent = `B&W: Rs ${s.grayRate}/pg • Color: Rs ${s.colorRate}/pg`;
+    document.getElementById("custOrderStatus").style.display = "none";
+    recalculateTotal();
+  }
+
+  async function handleFileSelect() {
+    const file = document.getElementById("custFile").files[0];
+    const info = document.getElementById("detectedPagesText");
+    currentFileBuffer = null;
+    if (!file) return;
+
+    if (file.type === "application/pdf" && window.PDFLib) {
+      info.textContent = "Counting PDF pages...";
+      try {
+        const arrayBuffer = await file.arrayBuffer();
+        currentFileBuffer = arrayBuffer;
+        const pdfDoc = await PDFLib.PDFDocument.load(arrayBuffer, { ignoreEncryption: true });
+        detectedPages = pdfDoc.getPageCount();
+        info.textContent = `Detected ${detectedPages} page(s) in PDF`;
+      } catch {
+        detectedPages = 1;
+        info.textContent = "PDF loaded (defaulting to 1 page)";
+      }
+    } else {
+      detectedPages = 1;
+      info.textContent = "Image file selected (1 page)";
+    }
+    recalculateTotal();
+  }
+
+  function updateCustomerOrderPanel(jobId) {
+    const job = state.jobs.find(item => item.id === jobId);
+    if (!job || jobId !== lastCreatedJobId) return;
+
+    const receipt = document.getElementById("customerReceipt");
+    const printStatus = document.getElementById("customerPrintStatus");
+    if (job.payment === "PAID") {
+      document.getElementById("receiptJobId").textContent = "#" + job.id;
+      document.getElementById("receiptCustomer").textContent = job.customer;
+      document.getElementById("receiptFile").textContent = job.fileName;
+      document.getElementById("receiptSpecs").textContent = `${job.pages} page(s) × ${job.copies} ${job.copies === 1 ? "copy" : "copies"} • ${job.isColor ? "Color" : "B&W"}`;
+      document.getElementById("receiptAmount").textContent = `Rs ${job.total}`;
+      const paidDate = job.paidAt ? new Date(job.paidAt) : new Date();
+      document.getElementById("receiptPaidAt").textContent = paidDate.toLocaleString();
+      receipt.style.display = "block";
+
+      document.getElementById("customerStatusJobId").textContent = "#" + job.id;
+      const statusBadge = document.getElementById("customerStatusValue");
+      statusBadge.textContent = job.status;
+      statusBadge.className = `badge badge-${job.status.toLowerCase()}`;
+      document.getElementById("customerStatusNote").textContent = job.status === "PRINTED"
+        ? "Your document has been printed. Please collect it from the shop."
+        : job.status === "FAILED"
+          ? "There was a problem printing this order. Please contact the shop."
+          : "Payment is confirmed. Your order is waiting to be printed.";
+
+      if (!customerStatusTimers[jobId]) {
+        customerStatusTimers[jobId] = setTimeout(() => {
+          printStatus.style.display = "block";
+          printStatus.scrollIntoView({ behavior: "smooth", block: "center" });
+          delete customerStatusTimers[jobId];
+        }, 3500);
+      }
+      if (printStatus.style.display !== "none") printStatus.style.display = "block";
+    } else {
+      receipt.style.display = "none";
+      printStatus.style.display = "none";
+    }
+  }
+
+  function recalculateTotal() {
+    const isColor = document.getElementById("custColor").value === "color";
+    const copies = Math.max(1, parseInt(document.getElementById("custCopies").value || "1", 10));
+    const rate = isColor ? state.settings.colorRate : state.settings.grayRate;
+    const total = detectedPages * copies * rate;
+
+    document.getElementById("custTotalDisplay").textContent = total;
+    document.getElementById("custSummaryMeta").textContent = `${detectedPages} page(s) × ${copies} copy(s)`;
+    return total;
+  }
+
+  document.getElementById("customerUploadForm").onsubmit = function (e) {
+    e.preventDefault();
+    const file = document.getElementById("custFile").files[0];
+    if (!file) return;
+
+    const isColor = document.getElementById("custColor").value === "color";
+    const copies = Math.max(1, parseInt(document.getElementById("custCopies").value || "1", 10));
+    const total = recalculateTotal();
+    const jobId = "J" + Math.floor(100 + Math.random() * 900);
+
+    if (currentFileBuffer) {
+      uploadedPdfBuffers[jobId] = currentFileBuffer;
+    }
+
+    const newJob = {
+      id: jobId,
+      customer: document.getElementById("custName").value,
+      fileName: file.name,
+      pages: detectedPages,
+      isColor,
+      copies,
+      total,
+      payment: "PENDING",
+      status: "PENDING"
+    };
+
+    state.jobs.unshift(newJob);
+    persist();
+    renderJobs();
+
+    lastCreatedJobId = jobId;
+    document.getElementById("submittedJobId").textContent = jobId;
+    document.getElementById("custOrderStatus").style.display = "block";
+    updateCustomerOrderPanel(jobId);
+
+    if (state.settings.paymentMode === "PREPAID_UPI") {
+      document.getElementById("upiPayBox").style.display = "block";
+      document.getElementById("counterPayBox").style.display = "none";
+      const upiUrl = `upi://pay?pa=${encodeURIComponent(state.settings.upiId)}&pn=${encodeURIComponent(state.settings.shopName)}&am=${total}&cu=INR`;
+      document.getElementById("upiPayLink").href = upiUrl;
+      const paymentQr = document.getElementById("paymentQrCode");
+      paymentQr.innerHTML = "";
+      if (window.QRCode) {
+        new QRCode(paymentQr, {
+          text: upiUrl,
+          width: 180,
+          height: 180,
+          colorDark: "#0f172a",
+          colorLight: "#ffffff",
+          correctLevel: QRCode.CorrectLevel.M
+        });
+      } else {
+        paymentQr.textContent = "Payment QR is unavailable. Use the UPI payment button.";
+      }
+    } else {
+      document.getElementById("upiPayBox").style.display = "none";
+      document.getElementById("counterPayBox").style.display = "block";
+    }
+  };
+
+  // =========================================================
+  // SHOP OWNER PDF EDITOR (PAGE RANGE, ROTATE, RE-CALCULATE)
+  // =========================================================
+  function openPdfEditor(jobId) {
+    const job = state.jobs.find(j => j.id === jobId);
+    if (!job) return;
+    editingJobId = jobId;
+
+    document.getElementById("editJobIdLabel").textContent = "#" + job.id;
+    document.getElementById("editFileNameLabel").textContent = job.fileName;
+    document.getElementById("editPageMode").value = "all";
+    document.getElementById("editPageRange").value = "all";
+    document.getElementById("editTotalPagesHint").textContent = `Original document has ${job.pages} page(s).`;
+    document.getElementById("editRotation").value = "0";
+    document.getElementById("editCopies").value = job.copies;
+    document.getElementById("editColorMode").value = job.isColor ? "color" : "bw";
+    document.getElementById("editBrightness").value = 100;
+    document.getElementById("editContrast").value = 100;
+    document.getElementById("editDeepInk").value = 0;
+    document.getElementById("editSharpen").value = 0;
+    updateAdjustmentLabels();
+    updatePageMode();
+    document.getElementById("previewPageNumber").value = 1;
+    document.getElementById("previewPageCount").textContent = uploadedPdfBuffers[jobId] ? job.pages : "—";
+    document.getElementById("previewMessage").textContent = uploadedPdfBuffers[jobId] ? "Loading preview…" : "Preview is available for PDFs uploaded in this browser session.";
+
+    // Keep the original-file option visible; the handler explains if the PDF is unavailable.
+    document.getElementById("btnSaveOriginalPdf").style.display = "inline-flex";
+    document.getElementById("btnDownloadEditedPdf").style.display = uploadedPdfBuffers[jobId]
+      ? "inline-flex"
+      : "none";
+    document.getElementById("btnPrintEditedPdf").style.display = "inline-flex";
+
+    document.getElementById("pdfEditorModal").classList.add("open");
+    previewPdfDocument = null;
+    renderPdfPreview();
+  }
+
+  function closePdfEditor() {
+    document.getElementById("pdfEditorModal").classList.remove("open");
+    editingJobId = null;
+    previewPdfDocument = null;
+  }
+
+  function updatePageMode() {
+    const isCustom = document.getElementById("editPageMode").value === "custom";
+    document.getElementById("editPageRange").style.display = isCustom ? "block" : "none";
+  }
+
+  function updateAdjustmentLabels() {
+    document.getElementById("brightnessValue").textContent = document.getElementById("editBrightness").value + "%";
+    document.getElementById("contrastValue").textContent = document.getElementById("editContrast").value + "%";
+    document.getElementById("deepInkValue").textContent = document.getElementById("editDeepInk").value + "%";
+    document.getElementById("sharpenValue").textContent = document.getElementById("editSharpen").value + "%";
+  }
+
+  function movePreviewPage(amount) {
+    const input = document.getElementById("previewPageNumber");
+    const count = previewPdfDocument ? previewPdfDocument.numPages : 1;
+    input.value = Math.max(1, Math.min(count, (parseInt(input.value, 10) || 1) + amount));
+    renderPdfPreview();
+  }
+
+  function adjustCanvas(canvas) {
+    const context = canvas.getContext("2d");
+    const image = context.getImageData(0, 0, canvas.width, canvas.height);
+    const pixels = image.data;
+    const brightness = parseInt(document.getElementById("editBrightness").value, 10) / 100;
+    const contrast = parseInt(document.getElementById("editContrast").value, 10) / 100;
+    const factor = (259 * (contrast * 255 + 255)) / (255 * (259 - contrast * 255));
+    const deepInk = parseInt(document.getElementById("editDeepInk").value, 10) / 100;
+    for (let i = 0; i < pixels.length; i += 4) {
+      for (let channel = 0; channel < 3; channel++) {
+        let value = factor * (pixels[i + channel] * brightness - 128) + 128;
+        if (deepInk > 0) {
+          value = value < 220
+            ? value * (1 - 0.55 * deepInk)
+            : value + (255 - value) * deepInk;
+        }
+        pixels[i + channel] = Math.max(0, Math.min(255, value));
+      }
+    }
+    context.putImageData(image, 0, 0);
+    const sharpenAmount = parseInt(document.getElementById("editSharpen").value, 10) / 100;
+    if (sharpenAmount > 0 && canvas.width > 2 && canvas.height > 2) {
+      const source = context.getImageData(0, 0, canvas.width, canvas.height);
+      const original = source.data;
+      const sharpened = new Uint8ClampedArray(original);
+      for (let y = 1; y < canvas.height - 1; y++) {
+        for (let x = 1; x < canvas.width - 1; x++) {
+          const p = (y * canvas.width + x) * 4;
+          for (let c = 0; c < 3; c++) {
+            const edgeEnhanced = 5 * original[p + c] - original[p - 4 + c] - original[p + 4 + c] -
+              original[p - canvas.width * 4 + c] - original[p + canvas.width * 4 + c];
+            sharpened[p + c] = Math.max(0, Math.min(255,
+              original[p + c] * (1 - sharpenAmount) + edgeEnhanced * sharpenAmount));
+          }
+        }
+      }
+      source.data.set(sharpened);
+      context.putImageData(source, 0, 0);
+    }
+  }
+
+  async function renderPdfPreview() {
+    const canvas = document.getElementById("pdfPreviewCanvas");
+    const message = document.getElementById("previewMessage");
+    const buffer = editingJobId && uploadedPdfBuffers[editingJobId];
+    if (!buffer || !window.pdfjsLib) {
+      message.textContent = buffer ? "PDF preview library is unavailable." : "Preview is available for PDFs uploaded in this browser session.";
+      return;
+    }
+    try {
+      if (!previewPdfDocument) {
+        previewPdfDocument = await pdfjsLib.getDocument({ data: new Uint8Array(buffer.slice(0)) }).promise;
+        document.getElementById("previewPageCount").textContent = previewPdfDocument.numPages;
+      }
+      if (previewRenderTask) previewRenderTask.cancel();
+      const pageNumber = Math.max(1, Math.min(previewPdfDocument.numPages,
+        parseInt(document.getElementById("previewPageNumber").value, 10) || 1));
+      document.getElementById("previewPageNumber").value = pageNumber;
+      const page = await previewPdfDocument.getPage(pageNumber);
+      const rotation = (page.rotate + parseInt(document.getElementById("editRotation").value, 10)) % 360;
+      const viewport = page.getViewport({ scale: 1.25, rotation });
+      canvas.width = viewport.width;
+      canvas.height = viewport.height;
+      previewRenderTask = page.render({ canvasContext: canvas.getContext("2d"), viewport });
+      await previewRenderTask.promise;
+      adjustCanvas(canvas);
+      message.textContent = `Previewing page ${pageNumber}. Adjustments are applied to the exported PDF.`;
+    } catch (error) {
+      if (error && error.name !== "RenderingCancelledException") message.textContent = "Could not render this PDF page.";
+    }
+  }
+
+  function parsePageIndices(rangeStr, maxPages) {
+    if (!rangeStr || rangeStr.trim().toLowerCase() === "all") {
+      return Array.from({ length: maxPages }, (_, i) => i);
+    }
+    const indices = new Set();
+    rangeStr.split(",").forEach(part => {
+      const bounds = part.trim().split("-").map(n => parseInt(n.trim(), 10));
+      if (bounds.length === 1 && !isNaN(bounds[0])) {
+        if (bounds[0] >= 1 && bounds[0] <= maxPages) indices.add(bounds[0] - 1);
+      } else if (bounds.length === 2 && !isNaN(bounds[0]) && !isNaN(bounds[1])) {
+        const start = Math.max(1, Math.min(bounds[0], bounds[1]));
+        const end = Math.min(maxPages, Math.max(bounds[0], bounds[1]));
+        for (let p = start; p <= end; p++) indices.add(p - 1);
+      }
+    });
+    return indices.size > 0 ? Array.from(indices).sort((a, b) => a - b) : [0];
+  }
+
+  function saveOriginalPdf(jobId) {
+    const buffer = uploadedPdfBuffers[jobId];
+    if (!buffer) {
+      alert("This PDF file is not available in this browser session. Re-upload it to save.");
+      return;
+    }
+    const job = state.jobs.find(item => item.id === jobId);
+    const url = URL.createObjectURL(new Blob([buffer], { type: "application/pdf" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = job ? job.fileName : "document.pdf";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+
+  function printOriginalPdf(jobId) {
+    const buffer = uploadedPdfBuffers[jobId];
+    if (!buffer) {
+      alert("This PDF file is not available in this browser session. Re-upload it to print.");
+      return;
+    }
+    const printWindow = window.open("about:blank", "_blank");
+    if (!printWindow) {
+      alert("Allow pop-ups to print the PDF.");
+      return;
+    }
+    const printUrl = URL.createObjectURL(new Blob([buffer], { type: "application/pdf" }));
+    printWindow.onload = () => printWindow.print();
+    printWindow.location.href = printUrl;
+    setTimeout(() => URL.revokeObjectURL(printUrl), 60000);
+  }
+
+  async function printEditedPdf() {
+    if (!editingJobId || !uploadedPdfBuffers[editingJobId]) {
+      alert("This PDF is not available in this browser session. Re-upload the PDF to print it.");
+      return;
+    }
+    const printWindow = window.open("about:blank", "_blank");
+    if (!printWindow) {
+      alert("Allow pop-ups to print the edited PDF.");
+      return;
+    }
+    try {
+      await applyPdfEdits(false, printWindow);
+    } catch (error) {
+      printWindow.close();
+      alert("Could not prepare the edited PDF for printing.");
+    }
+  }
+
+  async function applyPdfEdits(downloadFile, printWindow = null) {
+    const job = state.jobs.find(j => j.id === editingJobId);
+    if (!job) return;
+
+    const rangeStr = document.getElementById("editPageRange").value;
+    const rotationDeg = parseInt(document.getElementById("editRotation").value, 10);
+    const newCopies = Math.max(1, parseInt(document.getElementById("editCopies").value || "1", 10));
+    const newIsColor = document.getElementById("editColorMode").value === "color";
+
+    const pageMode = document.getElementById("editPageMode").value;
+    let selectedIndices;
+    if (pageMode === "odd") selectedIndices = Array.from({ length: job.pages }, (_, i) => i).filter(i => i % 2 === 0);
+    else if (pageMode === "even") selectedIndices = Array.from({ length: job.pages }, (_, i) => i).filter(i => i % 2 === 1);
+    else selectedIndices = parsePageIndices(pageMode === "custom" ? rangeStr : "all", job.pages);
+    if (!selectedIndices.length) {
+      alert("This document has no pages matching that selection.");
+      return;
+    }
+    const newPageCount = selectedIndices.length;
+    const hasImageAdjustments = parseInt(document.getElementById("editBrightness").value, 10) !== 100 ||
+      parseInt(document.getElementById("editContrast").value, 10) !== 100 ||
+      parseInt(document.getElementById("editDeepInk").value, 10) > 0 ||
+      parseInt(document.getElementById("editSharpen").value, 10) > 0;
+
+    // PDF image adjustments are exported as rasterized pages; basic edits retain PDF vectors.
+    if (uploadedPdfBuffers[job.id] && window.PDFLib) {
+      let modifiedBytes;
+      if (hasImageAdjustments && window.pdfjsLib) {
+        const sourcePdf = await pdfjsLib.getDocument({ data: new Uint8Array(uploadedPdfBuffers[job.id].slice(0)) }).promise;
+        const outputPdf = await PDFLib.PDFDocument.create();
+        for (const index of selectedIndices) {
+          const page = await sourcePdf.getPage(index + 1);
+          const viewport = page.getViewport({ scale: 1.5, rotation: (page.rotate + rotationDeg) % 360 });
+          const pageCanvas = document.createElement("canvas");
+          pageCanvas.width = Math.ceil(viewport.width);
+          pageCanvas.height = Math.ceil(viewport.height);
+          await page.render({ canvasContext: pageCanvas.getContext("2d"), viewport }).promise;
+          adjustCanvas(pageCanvas);
+          const jpg = await new Promise(resolve => pageCanvas.toBlob(resolve, "image/jpeg", 0.92));
+          if (!jpg) throw new Error("Could not create edited PDF page image.");
+          const imageBytes = await jpg.arrayBuffer();
+          const embeddedImage = await outputPdf.embedJpg(imageBytes);
+          const outputPage = outputPdf.addPage([viewport.width, viewport.height]);
+          outputPage.drawImage(embeddedImage, { x: 0, y: 0, width: viewport.width, height: viewport.height });
+          pageCanvas.width = 0;
+          pageCanvas.height = 0;
+        }
+        modifiedBytes = await outputPdf.save();
+      } else {
+        const srcDoc = await PDFLib.PDFDocument.load(uploadedPdfBuffers[job.id], { ignoreEncryption: true });
+        const newDoc = await PDFLib.PDFDocument.create();
+        const copiedPages = await newDoc.copyPages(srcDoc, selectedIndices);
+        copiedPages.forEach(page => {
+          if (rotationDeg !== 0) {
+            const currentRot = page.getRotation().angle;
+            page.setRotation(PDFLib.degrees((currentRot + rotationDeg) % 360));
+          }
+          newDoc.addPage(page);
+        });
+        modifiedBytes = await newDoc.save();
+      }
+      uploadedPdfBuffers[job.id] = modifiedBytes.slice().buffer;
+
+      if (downloadFile) {
+        const blob = new Blob([modifiedBytes], { type: "application/pdf" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "EDITED_" + job.fileName;
+        a.click();
+        URL.revokeObjectURL(url);
+      }
+      if (printWindow) {
+        const printUrl = URL.createObjectURL(new Blob([modifiedBytes], { type: "application/pdf" }));
+        printWindow.onload = () => printWindow.print();
+        printWindow.location.href = printUrl;
+        setTimeout(() => URL.revokeObjectURL(printUrl), 60000);
+      }
+    }
+
+    // Update job specs & recalculate total amount
+    const rate = newIsColor ? state.settings.colorRate : state.settings.grayRate;
+    job.pages = newPageCount;
+    job.copies = newCopies;
+    job.isColor = newIsColor;
+    job.total = newPageCount * newCopies * rate;
+    if (rotationDeg !== 0 && !job.fileName.includes("(Rotated)")) {
+      job.fileName += ` (Rotated ${rotationDeg}°)`;
+    }
+    if (hasImageAdjustments && !job.fileName.includes("(Adjusted)")) {
+      job.fileName += " (Adjusted)";
+    }
+
+    persist();
+    renderJobs();
+    if (!downloadFile) closePdfEditor();
+  }
+
+  // =========================================================
+  // STEP 4: PRINT LIST MANAGEMENT & SILENT PRINT SIMULATION
+  // =========================================================
+  function renderJobs() {
+    const filter = document.getElementById("statusFilter").value;
+    const tbody = document.getElementById("printListBody");
+    const filtered = filter === "ALL" ? state.jobs : state.jobs.filter(j => j.status === filter);
+
+    document.getElementById("jobCountBadge").textContent = state.jobs.length;
+
+    tbody.innerHTML = filtered.map(job => `
+      <tr>
+        <td><strong>#${job.id}</strong></td>
+        <td>
+          <strong>${job.customer}</strong><br>
+          <span style="font-size:12px; color:var(--muted);">${job.fileName}</span>
+        </td>
+        <td>${job.pages}p • ${job.isColor ? "Color" : "B&W"} • ×${job.copies}</td>
+        <td><strong>Rs ${job.total}</strong></td>
+        <td><span class="badge badge-${job.payment.toLowerCase()}">${job.payment}</span></td>
+        <td><span class="badge badge-${job.status.toLowerCase()}">${job.status}</span></td>
+        <td>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button class="btn btn-sm btn-warning" onclick="openPdfEditor('${job.id}')">Edit PDF</button>
+            ${uploadedPdfBuffers[job.id]
+              ? `<button class="btn btn-sm btn-outline" onclick="saveOriginalPdf('${job.id}')">Save File</button>`
+              : ""}
+            ${job.payment === "PENDING"
+              ? `<button class="btn btn-sm btn-success" onclick="approveAndPrint('${job.id}', true)">Mark Paid & Print</button>`
+              : ""}
+            ${job.payment === "PAID" && job.status === "PENDING"
+              ? `<button class="btn btn-sm" onclick="approveAndPrint('${job.id}', false)">Approve & Print</button>`
+              : ""}
+            ${job.status === "FAILED"
+              ? `<button class="btn btn-sm" onclick="approveAndPrint('${job.id}', false)">Retry</button>`
+              : ""}
+            ${job.status !== "PRINTED"
+              ? `<button class="btn btn-sm btn-danger" onclick="setJobStatus('${job.id}', 'FAILED')">Fail</button>`
+              : ""}
+          </div>
+        </td>
+      </tr>
+    `).join("") || `<tr><td colspan="7" style="text-align:center; color:var(--muted);">No jobs in this view.</td></tr>`;
+    if (lastCreatedJobId) updateCustomerOrderPanel(lastCreatedJobId);
+  }
+
+  function approveAndPrint(id, markPaid) {
+    const job = state.jobs.find(j => j.id === id);
+    if (!job) return;
+    if (markPaid) {
+      job.payment = "PAID";
+      job.paidAt = new Date().toISOString();
+    }
+    job.status = "APPROVED";
+    persist();
+    renderJobs();
+    simulateSilentPrint(id);
+  }
+
+  function simulateSilentPrint(id) {
+    setTimeout(() => {
+      const job = state.jobs.find(j => j.id === id);
+      if (job && job.status === "APPROVED") {
+        job.status = "PRINTING";
+        persist();
+        renderJobs();
+        setTimeout(() => {
+          job.status = "PRINTED";
+          persist();
+          renderJobs();
+        }, 1800);
+      }
+    }, 800);
+  }
+
+  function setJobStatus(id, status) {
+    const job = state.jobs.find(j => j.id === id);
+    if (job) {
+      job.status = status;
+      persist();
+      renderJobs();
+    }
+  }
+
+  function clearPrinted() {
+    state.jobs = state.jobs.filter(j => j.status !== "PRINTED");
+    persist();
+    renderJobs();
+  }
+
+  // Initialize App
+  loadSettingsUI();
+  renderJobs();
+  checkLocalAgent();
+  if (new URLSearchParams(window.location.search).get("view") === "customer") {
+    document.body.classList.add("customer-portal");
+    switchView("customer");
+  }
+</script>
+</body>
+</html>
